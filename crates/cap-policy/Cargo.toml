@@ -13,7 +13,6 @@ sha2.workspace = true
 hex.workspace = true
 ed25519-dalek.workspace = true
 url.workspace = true
-chrono.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true

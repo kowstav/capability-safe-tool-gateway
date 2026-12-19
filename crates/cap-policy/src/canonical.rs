@@ -1,3 +1,4 @@
+use std::ffi::OsString;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::path::{Component, Path, PathBuf};
 
@@ -75,31 +76,37 @@ pub fn canonicalize_confined(
     // For new writes (file doesn't exist yet), walk up to the longest existing ancestor,
     // canonicalize it, ensure it stays inside `canon_root`, then append sanitized normal segments.
     let mut existing = candidate.clone();
-    let mut missing_components: Vec<Component<'_>> = Vec::new();
+    let mut missing_components: Vec<OsString> = Vec::new();
     while !existing.exists() {
-        if let Some(meta) = existing.symlink_metadata().ok() {
+        if let Ok(meta) = existing.symlink_metadata() {
             if meta.file_type().is_symlink() {
                 // Dangling symlink: resolve target link to block symlink write escapes.
                 return Err(CanonicalError::SymlinkEscape);
             }
         }
-        match existing.components().next_back() {
-            Some(Component::Normal(seg)) => {
-                missing_components.push(Component::Normal(seg));
+        enum TailAction {
+            PopNormal(OsString),
+            PopCurDir,
+            Deny,
+        }
+        let action = match existing.components().next_back() {
+            Some(Component::Normal(seg)) => TailAction::PopNormal(seg.to_os_string()),
+            Some(Component::CurDir) => TailAction::PopCurDir,
+            _ => TailAction::Deny,
+        };
+        match action {
+            TailAction::PopNormal(seg) => {
+                missing_components.push(seg);
                 if !existing.pop() {
                     return Err(CanonicalError::OutOfScope);
                 }
             }
-            Some(Component::ParentDir) => {
-                // Reject `..` in non-existent tail so lexical tricks cannot escape.
-                return Err(CanonicalError::OutOfScope);
-            }
-            Some(Component::CurDir) => {
+            TailAction::PopCurDir => {
                 if !existing.pop() {
                     return Err(CanonicalError::OutOfScope);
                 }
             }
-            _ => return Err(CanonicalError::OutOfScope),
+            TailAction::Deny => return Err(CanonicalError::OutOfScope),
         }
     }
 
@@ -108,12 +115,8 @@ pub fn canonicalize_confined(
     if !resolved.starts_with(&canon_root) {
         return Err(CanonicalError::OutOfScope);
     }
-    for comp in missing_components.into_iter().rev() {
-        if let Component::Normal(seg) = comp {
-            resolved.push(seg);
-        } else {
-            return Err(CanonicalError::OutOfScope);
-        }
+    for seg in missing_components.into_iter().rev() {
+        resolved.push(seg);
     }
     if !resolved.starts_with(&canon_root) {
         return Err(CanonicalError::OutOfScope);
