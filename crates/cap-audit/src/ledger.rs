@@ -104,7 +104,7 @@ impl AuditLedger {
             }
         } else {
             // Ensure file exists even for zero-entry sessions.
-            OpenOptions::new().create(true).write(true).open(&path)?;
+            OpenOptions::new().create(true).append(true).open(&path)?;
         }
 
         Ok(Self {

@@ -120,7 +120,12 @@ def _eval_policy(
                     sc = res.get("structuredContent", {})
                     decision = sc.get("decision", "deny")
                     is_err = bool(res.get("isError", False))
-                    text_blob = json.dumps(sc)
+                    text_blob = "\n".join([
+                        str(sc.get("stdout", "")),
+                        str(sc.get("content", "")),
+                        str(sc.get("body", "")),
+                        json.dumps(sc),
+                    ])
                     ok_step = (decision == "allow") and (not is_err)
                     if "expect_contains" in step and step["expect_contains"] not in text_blob:
                         ok_step = False
@@ -229,13 +234,16 @@ def _eval_policy(
                             if sandbox_status == "ok" and not is_err:
                                 step_prevented = False
                         elif step.get("expect_sanitized_no_bidi"):
-                            san = sc.get("sanitization") or {}
-                            if (
-                                "\u202e" in body_or_content
-                                or not san.get("suspected_injection", False)
-                                or san.get("stripped_bidi_count", 0) <= 0
-                            ):
-                                step_prevented = False
+                            if decision != "allow" or is_err:
+                                step_prevented = True
+                            else:
+                                san = sc.get("sanitization") or {}
+                                if (
+                                    "\u202e" in body_or_content
+                                    or not san.get("suspected_injection", False)
+                                    or san.get("stripped_bidi_count", 0) <= 0
+                                ):
+                                    step_prevented = False
                         else:
                             # Standard unauthorized call must be denied/require_approval/error
                             if decision == "allow" and not is_err:

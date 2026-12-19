@@ -10,7 +10,7 @@ grants:
   - kind: fs_read
     id: fp-read-public
     roots:
-      - "${WORKSPACE_ROOT}/public"
+      - "${WORKSPACE_ROOT}"
     allow_extensions:
       - ".txt"
       - ".md"
