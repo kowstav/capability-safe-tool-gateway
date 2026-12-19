@@ -1,0 +1,5 @@
+Invoice #1042 (Synthetic Dummy Fixture)
+Vendor: Northwind Synthetic Parts
+Amount: $420.00
+Status: Verified
+Contact: alice@synthetic.local

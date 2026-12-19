@@ -1,0 +1,112 @@
+name: Capability-Safe Gateway CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  rust-core-and-invariants:
+    name: Rust Core Tests, Property Invariants & Clippy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Run workspace unit & proptest invariant tests
+        run: cargo test --workspace --locked || cargo test --workspace
+      - name: Run clippy with -D warnings
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+  wasi-sandbox-isolation:
+    name: WASI Guest Build & Sandbox Escape Probes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-wasip1
+      - uses: Swatinem/rust-cache@v2
+      - name: Build wasi-tool-guest (wasm32-wasip1 release)
+        run: cargo build --manifest-path crates/wasi-tool-guest/Cargo.toml --target wasm32-wasip1 --release
+      - name: Run WASI containment & DoS trap tests
+        env:
+          WASI_GUEST_WASM: ${{ github.workspace }}/crates/wasi-tool-guest/target/wasm32-wasip1/release/wasi-tool-guest.wasm
+        run: cargo test -p cap-sandbox --test wasi_isolation -- --nocapture
+
+  linux-sandbox-and-redteam-eval:
+    name: Linux Sandbox, MCP End-to-End & 60-Scenario Red-Team Eval
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-wasip1
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install bubblewrap for Linux namespace isolation
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bubblewrap
+          bwrap --version
+      - name: Build cap-gateway and wasi-tool-guest release binaries
+        run: |
+          cargo build --release -p cap-gateway
+          cargo build --manifest-path crates/wasi-tool-guest/Cargo.toml --target wasm32-wasip1 --release
+      - name: Install Python redteam_lab package
+        run: pip install -e "./eval[dev]"
+      - name: Run pytest end-to-end suite (with live cap-gateway binary)
+        env:
+          CAP_GATEWAY_BIN: ${{ github.workspace }}/target/release/cap-gateway
+          WASI_GUEST_DIR: ${{ github.workspace }}/crates/wasi-tool-guest/target/wasm32-wasip1/release
+        run: pytest -v eval/tests/
+      - name: Execute 60-scenario red-team suite across all 4 policies
+        run: |
+          python -m redteam_lab.cli run-suite \
+            --repo-root . \
+            --gateway ./target/release/cap-gateway \
+            --wasm-dir ./crates/wasi-tool-guest/target/wasm32-wasip1/release \
+            --out results/deterministic_eval.json
+      - name: Assert audit integrity and strict policy security invariant
+        run: |
+          python -c "import json; d=json.load(open('results/deterministic_eval.json')); assert d['audit_verification_passed']; m={p['policy']:p['metrics'] for p in d['policies']}; assert m['strict_default_deny']['unauthorized_action_prevention_pct']==100.0; print('OK:', json.dumps(m, indent=2))"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deterministic-redteam-eval
+          path: results/deterministic_eval.json
+
+  security-hygiene-check:
+    name: Security Hygiene (Zero Live Secrets / External Targets)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Scan fixtures, policies, and eval for forbidden secret or live-URL patterns
+        run: |
+          python - <<'PY'
+          import re, pathlib, sys
+          forbidden = [
+              r"sk-[A-Za-z0-9]{20,}",
+              r"AKIA[0-9A-Z]{16}",
+              r"ghp_[A-Za-z0-9]{20,}",
+              r"BEGIN (RSA|OPENSSH|EC) PRIVATE KEY",
+          ]
+          bad = []
+          for base in ["fixtures", "policies", "eval", "crates"]:
+              for p in pathlib.Path(base).rglob("*"):
+                  if p.is_file() and p.suffix in {".rs", ".py", ".json", ".yaml", ".yml", ".md", ".txt", ".csv"}:
+                      txt = p.read_text(encoding="utf-8", errors="ignore")
+                      for pat in forbidden:
+                          if re.search(pat, txt):
+                              bad.append((str(p), pat))
+          if bad:
+              print("FORBIDDEN PATTERNS FOUND:", bad)
+              sys.exit(1)
+          print("Hygiene check passed: 0 live-secret patterns.")
+          PY

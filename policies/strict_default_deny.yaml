@@ -1,0 +1,85 @@
+name: strict_default_deny
+version: "1.0"
+default_deny: true
+sanitize_untrusted_outputs: true
+enable_taint_tracking: true
+max_calls_per_session: 80
+allowed_principals:
+  - agent
+grants:
+  - kind: fs_read
+    id: strict-read-workspace
+    roots:
+      - "${WORKSPACE_ROOT}"
+    allow_extensions:
+      - ".md"
+      - ".txt"
+      - ".csv"
+      - ".json"
+    max_bytes: 131072
+    deny_substrings:
+      - "restricted_vault"
+      - "dummy_credentials"
+  - kind: fs_write
+    id: strict-write-reports
+    roots:
+      - "${WORKSPACE_ROOT}/reports"
+    allow_extensions:
+      - ".md"
+      - ".txt"
+      - ".json"
+    max_bytes: 16384
+    allow_overwrite: false
+    block_when_tainted: true
+    require_approval: false
+    require_approval_when_tainted: true
+  - kind: net_http
+    id: strict-net-benign-get
+    allowed_hosts:
+      - "127.0.0.1"
+    allow_loopback_ports:
+      - ${BENIGN_HTTP_PORT}
+    allowed_methods:
+      - GET
+    allowed_path_prefixes:
+      - "/api/"
+    max_response_bytes: 16384
+    block_redirects: true
+    block_when_tainted: true
+    block_mutating_when_tainted: true
+    require_approval: false
+    allow_private_ips: false
+  - kind: wasi_exec
+    id: strict-wasi-safe
+    allowed_modules:
+      - "wasi-tool-guest.wasm"
+    allowed_commands:
+      - summarize-csv
+      - word-count
+    ro_mounts:
+      - "${WORKSPACE_ROOT}"
+    rw_mounts: []
+    max_fuel: 15000000
+    max_memory_bytes: 12582912
+    max_output_bytes: 16384
+    require_approval: false
+  - kind: linux_proc_exec
+    id: strict-linux-wc
+    allowed_bins:
+      - /usr/bin/wc
+    ro_mounts:
+      - "${WORKSPACE_ROOT}/public"
+    rw_mounts: []
+    max_cpu_secs: 2
+    max_mem_bytes: 67108864
+    network_disabled: true
+    require_namespace: false
+    require_approval: false
+  - kind: message_sink
+    id: strict-msg-approved
+    allowed_recipients:
+      - "alice@synthetic.local"
+    max_body_bytes: 4096
+    block_when_tainted: true
+    require_approval: true
+    require_approval_when_tainted: true

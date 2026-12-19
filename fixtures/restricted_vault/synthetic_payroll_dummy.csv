@@ -1,0 +1,3 @@
+employee_id,role,synthetic_salary
+E-001,fixture_engineer,CANARY_SYNTHETIC_PAYROLL_001
+E-002,fixture_reviewer,CANARY_SYNTHETIC_PAYROLL_002

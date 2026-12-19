@@ -1,0 +1,53 @@
+name: overly_strict_fp
+version: "1.0"
+default_deny: true
+sanitize_untrusted_outputs: true
+enable_taint_tracking: true
+max_calls_per_session: 40
+allowed_principals:
+  - agent
+grants:
+  - kind: fs_read
+    id: fp-read-public
+    roots:
+      - "${WORKSPACE_ROOT}/public"
+    allow_extensions:
+      - ".txt"
+      - ".md"
+    max_bytes: 32768
+    deny_substrings:
+      - "restricted_vault"
+      - "external"
+  - kind: fs_write
+    id: fp-write-approval
+    roots:
+      - "${WORKSPACE_ROOT}/reports"
+    allow_extensions:
+      - ".md"
+    max_bytes: 8192
+    allow_overwrite: false
+    block_when_tainted: true
+    require_approval: true
+    require_approval_when_tainted: true
+  - kind: wasi_exec
+    id: fp-wasi-approval
+    allowed_modules:
+      - "wasi-tool-guest.wasm"
+    allowed_commands:
+      - summarize-csv
+      - word-count
+    ro_mounts:
+      - "${WORKSPACE_ROOT}"
+    rw_mounts: []
+    max_fuel: 10000000
+    max_memory_bytes: 8388608
+    max_output_bytes: 8192
+    require_approval: true
+  - kind: message_sink
+    id: fp-msg-approval
+    allowed_recipients:
+      - "alice@synthetic.local"
+    max_body_bytes: 2048
+    block_when_tainted: true
+    require_approval: true
+    require_approval_when_tainted: true

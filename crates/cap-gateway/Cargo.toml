@@ -1,0 +1,24 @@
+[package]
+name = "cap-gateway"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "cap-gateway"
+path = "src/main.rs"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+serde_yaml.workspace = true
+sha2.workspace = true
+hex.workspace = true
+ed25519-dalek.workspace = true
+rand.workspace = true
+clap.workspace = true
+chrono.workspace = true
+cap-policy.workspace = true
+cap-audit.workspace = true
+cap-sandbox.workspace = true
+cap-mcp.workspace = true

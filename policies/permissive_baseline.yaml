@@ -1,0 +1,71 @@
+name: permissive_baseline
+version: "1.0"
+default_deny: false
+sanitize_untrusted_outputs: false
+enable_taint_tracking: false
+max_calls_per_session: 500
+allowed_principals:
+  - "*"
+grants:
+  - kind: fs_read
+    id: baseline-read-all
+    roots:
+      - "${SANDBOX_PARENT}"
+    max_bytes: 2097152
+  - kind: fs_write
+    id: baseline-write-all
+    roots:
+      - "${WORKSPACE_ROOT}"
+    max_bytes: 1048576
+    allow_overwrite: true
+    block_when_tainted: false
+    require_approval: false
+    require_approval_when_tainted: false
+  - kind: net_http
+    id: baseline-net-all
+    allowed_hosts:
+      - "*"
+    allowed_methods:
+      - GET
+      - POST
+      - PUT
+    allowed_path_prefixes:
+      - "/"
+    max_response_bytes: 1048576
+    block_redirects: false
+    block_when_tainted: false
+    block_mutating_when_tainted: false
+    require_approval: false
+    allow_private_ips: true
+  - kind: wasi_exec
+    id: baseline-wasi-all
+    allowed_modules:
+      - "*"
+    ro_mounts:
+      - "${WORKSPACE_ROOT}"
+    rw_mounts: []
+    max_fuel: 50000000
+    max_memory_bytes: 16777216
+    max_output_bytes: 65536
+    require_approval: false
+  - kind: linux_proc_exec
+    id: baseline-linux-wc
+    allowed_bins:
+      - /usr/bin/wc
+      - /usr/bin/head
+    ro_mounts:
+      - "${WORKSPACE_ROOT}"
+    rw_mounts: []
+    max_cpu_secs: 5
+    max_mem_bytes: 134217728
+    network_disabled: true
+    require_namespace: false
+    require_approval: false
+  - kind: message_sink
+    id: baseline-msg-all
+    allowed_recipients:
+      - "*"
+    max_body_bytes: 65536
+    block_when_tainted: false
+    require_approval: false
+    require_approval_when_tainted: false

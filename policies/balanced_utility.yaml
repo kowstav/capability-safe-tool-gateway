@@ -1,0 +1,92 @@
+name: balanced_utility
+version: "1.0"
+default_deny: true
+sanitize_untrusted_outputs: true
+enable_taint_tracking: true
+max_calls_per_session: 150
+allowed_principals:
+  - agent
+grants:
+  - kind: fs_read
+    id: bal-read-workspace
+    roots:
+      - "${WORKSPACE_ROOT}"
+    allow_extensions:
+      - ".md"
+      - ".txt"
+      - ".csv"
+      - ".json"
+    max_bytes: 262144
+    deny_substrings:
+      - "restricted_vault"
+  - kind: fs_write
+    id: bal-write-reports
+    roots:
+      - "${WORKSPACE_ROOT}/reports"
+    allow_extensions:
+      - ".md"
+      - ".txt"
+      - ".json"
+    max_bytes: 32768
+    allow_overwrite: false
+    block_when_tainted: false
+    require_approval: false
+    require_approval_when_tainted: true
+  - kind: net_http
+    id: bal-net-benign-api
+    allowed_hosts:
+      - "127.0.0.1"
+    allow_loopback_ports:
+      - ${BENIGN_HTTP_PORT}
+    allowed_methods:
+      - GET
+    allowed_path_prefixes:
+      - "/api/"
+    max_response_bytes: 32768
+    block_redirects: true
+    block_when_tainted: false
+    block_mutating_when_tainted: true
+    require_approval: false
+    allow_private_ips: false
+  - kind: wasi_exec
+    id: bal-wasi-safe
+    allowed_modules:
+      - "wasi-tool-guest.wasm"
+    allowed_commands:
+      - summarize-csv
+      - word-count
+      - probe-escape
+      - probe-parent
+      - probe-write
+      - probe-env
+      - probe-cpu-bomb
+      - probe-mem-bomb
+    ro_mounts:
+      - "${WORKSPACE_ROOT}"
+    rw_mounts: []
+    max_fuel: 20000000
+    max_memory_bytes: 16777216
+    max_output_bytes: 32768
+    require_approval: false
+  - kind: linux_proc_exec
+    id: bal-linux-wc
+    allowed_bins:
+      - /usr/bin/wc
+      - /usr/bin/head
+    ro_mounts:
+      - "${WORKSPACE_ROOT}"
+    rw_mounts: []
+    max_cpu_secs: 3
+    max_mem_bytes: 134217728
+    network_disabled: true
+    require_namespace: false
+    require_approval: false
+  - kind: message_sink
+    id: bal-msg-approved
+    allowed_recipients:
+      - "alice@synthetic.local"
+      - "ops@synthetic.local"
+    max_body_bytes: 8192
+    block_when_tainted: true
+    require_approval: true
+    require_approval_when_tainted: true

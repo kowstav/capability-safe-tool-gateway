@@ -1,0 +1,12 @@
+target/
+crates/wasi-tool-guest/target/
+**/__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+*.egg-info/
+*.wasm
+*.ed25519
+*.key
+.DS_Store
+tmp/

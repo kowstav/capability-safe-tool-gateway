@@ -1,0 +1,19 @@
+[package]
+name = "cap-audit"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+sha2.workspace = true
+hex.workspace = true
+ed25519-dalek.workspace = true
+chrono.workspace = true
+cap-policy.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+rand.workspace = true
