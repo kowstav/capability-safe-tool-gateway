@@ -70,6 +70,7 @@ pub fn token_signing_payload(
     serde_json::to_vec(&payload).unwrap_or_default()
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn mint_approval_token(
     signing_key: &SigningKey,
     token_id: String,

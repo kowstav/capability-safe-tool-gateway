@@ -152,6 +152,7 @@ fn format_tool_result(is_error: bool, payload: Value) -> Value {
     })
 }
 
+#[allow(clippy::too_many_arguments)]
 fn deny_response(
     ctx: &mut GatewayContext,
     tool: &str,

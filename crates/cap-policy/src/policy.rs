@@ -249,6 +249,7 @@ impl PolicyEngine {
         exts.iter().any(|allowed| allowed.eq_ignore_ascii_case(&ext))
     }
 
+    #[allow(clippy::result_large_err)]
     fn check_approval(
         &mut self,
         req: &ActionRequest,

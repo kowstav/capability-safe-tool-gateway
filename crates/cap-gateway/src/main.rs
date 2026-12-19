@@ -39,7 +39,7 @@ enum Commands {
         tool: String,
         #[arg(long)]
         args_json: String,
-        #[arg(long, default_value_t = 300)]
+        #[arg(long, default_value_t = 300, allow_hyphen_values = true)]
         ttl_secs: i64,
         #[arg(long, default_value = "human-reviewer")]
         approver: String,
