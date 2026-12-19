@@ -277,7 +277,6 @@ fn cmd_serve_mcp(
         engine: PolicyEngine::new(doc, Some(vk)),
         ledger,
         workspace_root: ws_canon,
-        restricted_root: rest_canon,
         wasm_dir,
         outbox_path,
         session_id,

@@ -21,7 +21,6 @@ pub struct GatewayContext {
     pub engine: PolicyEngine,
     pub ledger: AuditLedger,
     pub workspace_root: PathBuf,
-    pub restricted_root: PathBuf,
     pub wasm_dir: PathBuf,
     pub outbox_path: PathBuf,
     pub session_id: String,
